@@ -5,6 +5,7 @@ import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
+import type { GameScene } from '@/scenes/GameScene';
 
 /**
  * Heads-up display, running as a parallel scene above the game.
@@ -20,6 +21,7 @@ export class HudScene extends Phaser.Scene {
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
+  private toastTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super(SCENES.HUD);
@@ -122,14 +124,18 @@ export class HudScene extends Phaser.Scene {
 
   private showToast(text: string): void {
     this.tweens.killTweensOf(this.toast);
+    // Cancel the previous toast's pending fade, or it would hide this one early.
+    this.toastTimer?.remove(false);
+    this.toastTimer = undefined;
     this.toast.setText(text).setAlpha(0);
+    if (!text) return;
 
     this.tweens.add({
       targets: this.toast,
       alpha: 1,
       duration: 180,
       onComplete: () => {
-        this.time.delayedCall(4200, () => {
+        this.toastTimer = this.time.delayedCall(4200, () => {
           this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
         });
       },
@@ -137,8 +143,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   private pauseGame(): void {
-    if (this.scene.isPaused(SCENES.GAME)) return;
-    this.scene.pause(SCENES.GAME);
-    this.scene.launch(SCENES.PAUSE, { levelId: this.levelId });
+    // Route through GameScene so pausing is refused while dying or finishing.
+    (this.scene.get(SCENES.GAME) as GameScene).requestPause();
   }
 }

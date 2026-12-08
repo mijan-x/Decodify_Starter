@@ -78,6 +78,8 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
     this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
+    this.input.keyboard?.on('keydown-A', () => this.move(-1));
+    this.input.keyboard?.on('keydown-D', () => this.move(1));
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     this.input.keyboard?.on('keydown-U', () => {
@@ -98,9 +100,11 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
     const unlocked = save.isUnlocked(level.id);
-    const width = 230;
+    // Shrink cards so every level of a world fits on screen.
+    const count = world.levels.length;
+    const gap = count > 3 ? 16 : 34;
+    const width = Math.min(230, Math.floor((GAME.WIDTH - 40 - (count - 1) * gap) / count));
     const height = 168;
-    const gap = 34;
     const total = world.levels.length * width + (world.levels.length - 1) * gap;
     const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
 
@@ -118,7 +122,7 @@ export class LevelSelectScene extends Phaser.Scene {
     const name = this.add
       .text(0, -22, level.name, {
         fontFamily: GAME.FONT,
-        fontSize: '22px',
+        fontSize: width < 190 ? '18px' : '22px',
         color: unlocked ? '#ffffff' : '#7d8ea6',
         align: 'center',
         wordWrap: { width: width - 30 },

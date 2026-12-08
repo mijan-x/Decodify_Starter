@@ -91,6 +91,11 @@ export class GameScene extends Phaser.Scene {
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
 
+    // Keep the player inside the level's left and right edges. Top and bottom
+    // stay open: springs may launch above the map, and pits must still kill.
+    this.physics.world.setBoundsCollision(true, true, false, false);
+    this.player.body.setCollideWorldBounds(true);
+
     this.setupCamera();
     this.setupCollisions();
 
@@ -142,7 +147,8 @@ export class GameScene extends Phaser.Scene {
 
   private setupCollisions(): void {
     this.physics.add.collider(this.player, this.level.solids);
-    this.physics.add.collider(this.player, this.level.oneways);
+    // Hold Down to drop through one-way platforms.
+    this.physics.add.collider(this.player, this.level.oneways, undefined, () => !input.down);
     this.physics.add.collider(this.player, this.groups.platforms);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
@@ -291,8 +297,13 @@ export class GameScene extends Phaser.Scene {
     this.scene.start(SCENES.RESULT, result);
   }
 
+  /** Pause from outside the scene (HUD pause button). */
+  requestPause(): void {
+    this.pauseGame();
+  }
+
   private pauseGame(): void {
-    if (this.finished || this.dying) return;
+    if (this.finished || this.dying || !this.scene.isActive()) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }

@@ -34,6 +34,7 @@ export class LevelManager {
   goal?: Goal;
 
   private solidGrid = new Set<string>();
+  private onewayGrid = new Set<string>();
   private spawned: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
@@ -70,6 +71,12 @@ export class LevelManager {
     return this.solidGrid.has(`${col},${row}`);
   }
 
+  /** True when a walker could stand on this point: solid or one-way tile. */
+  isGroundAt(px: number, py: number): boolean {
+    const key = `${Math.floor(px / this.tileSize)},${Math.floor(py / this.tileSize)}`;
+    return this.solidGrid.has(key) || this.onewayGrid.has(key);
+  }
+
   private kindAt(x: number, y: number): TileKind | null {
     const row = this.def.map[y];
     if (!row) return null;
@@ -96,6 +103,7 @@ export class LevelManager {
             break;
           }
           case 'oneway':
+            this.onewayGrid.add(`${x},${y}`);
             this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
             break;
           case 'spike':

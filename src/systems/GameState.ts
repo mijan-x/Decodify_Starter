@@ -15,16 +15,30 @@ class GameState {
   levelCoins = 0;
   currentLevelId = '';
 
+  /** Coins and score as they were when the current level was entered. */
+  private levelStart = { coins: 0, score: 0 };
+
   startRun(levelId: string): void {
     this.lives = 3;
     this.coins = 0;
     this.score = 0;
+    this.currentLevelId = '';
     this.startLevel(levelId);
   }
 
-  /** Entering a new level keeps lives/score, resets per-level counters. */
+  /**
+   * Entering a new level keeps lives/score, resets per-level counters.
+   * Re-entering the same level (death, R, pause restart) rolls coins and score
+   * back to the level-entry snapshot, so pickups cannot be farmed by dying.
+   */
   startLevel(levelId: string): void {
-    this.currentLevelId = levelId;
+    if (levelId === this.currentLevelId) {
+      this.coins = this.levelStart.coins;
+      this.score = this.levelStart.score;
+    } else {
+      this.currentLevelId = levelId;
+      this.levelStart = { coins: this.coins, score: this.score };
+    }
     this.levelCoins = 0;
   }
 

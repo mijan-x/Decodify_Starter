@@ -26,10 +26,12 @@ export class Walker extends Enemy {
 
     // Look one body-width ahead, at foot level. No floor there? Turn around.
     const level = (this.scene as GameScene).level;
-    if (level) {
+    // Only check for ledges while standing; otherwise a falling walker, or one
+    // on a one-way platform, flips direction every frame and jitters.
+    if (level && this.body.blocked.down) {
       const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
       const footY = this.body.bottom + 4;
-      if (!level.isSolidAt(aheadX, footY)) this.dir *= -1;
+      if (!level.isGroundAt(aheadX, footY)) this.dir *= -1;
     }
 
     this.setVelocityX(this.dir * this.speed);
