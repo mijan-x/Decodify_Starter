@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
 import { input } from '@/systems/InputManager';
+import { getLevel } from '@/levels/worlds';
 
 /** Pause overlay. Runs above the frozen game scene. */
 export class PauseScene extends Phaser.Scene {
@@ -33,6 +34,20 @@ export class PauseScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
+
+    const rule = getLevel(this.levelId)?.rule;
+    if (rule) {
+      this.add
+        .text(GAME.WIDTH / 2, 182, `GOAL: ${rule}`, {
+          fontFamily: GAME.FONT,
+          fontSize: '14px',
+          color: '#ffd166',
+          align: 'center',
+          wordWrap: { width: 700 },
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
 
     new Button(this, GAME.WIDTH / 2, 232, 'Resume', {
       primary: true,

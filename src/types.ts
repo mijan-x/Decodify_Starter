@@ -59,9 +59,18 @@ export interface LevelDef {
   objects?: SpawnSpec[];
   /** Short line shown when the level starts. */
   hint?: string;
+  /**
+   * Decode rule: the exit firewall stays shut until these letters are
+   * collected in order (letters are `letter` objects with a `char`).
+   */
+  password?: string;
+  /** Riddle that hints at the password (shown on the HUD and by the Oracle). */
+  riddle?: string;
+  /** One-line "how to clear this level", shown at the start and on pause. */
+  rule?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'circuit';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -89,6 +98,7 @@ export interface GameEvents {
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'bits:flipped': { phase: BitPhase };
+  'password:changed': { display: string; decoded: boolean };
   'tuning:changed': { key: string; value: number };
 }
 

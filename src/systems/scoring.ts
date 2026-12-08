@@ -12,6 +12,12 @@ export const SCORE = {
   timeBonusPerSecond: 5,
   noHitBonus: 150,
   allCoinsBonus: 100,
+  letter: 50,
+  decoded: 250,
+  /** Run score at which every enemy powers up (Overclock). */
+  overclockAt: 3000,
+  /** Seconds of double points from a 2x Cache. */
+  cacheSeconds: 10,
 } as const;
 
 /** Rulebook lines shown on the How to Play screen. */
@@ -26,6 +32,9 @@ export const RULEBOOK: Array<[string, string]> = [
   ],
   ['No damage taken', `+${SCORE.noHitBonus}`],
   ['Every coin in the level', `+${SCORE.allCoinsBonus}`],
+  ['Password letter (in order)', `+${SCORE.letter}, decode it: +${SCORE.decoded}`],
+  ['2× Cache power-up', `double points for ${SCORE.cacheSeconds}s`],
+  ['Overclock', `at ${SCORE.overclockAt} pts enemies grow, but are worth 1.5×`],
 ];
 
 /** Points for a stomp that is the Nth in a chain (1-based). */

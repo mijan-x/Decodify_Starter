@@ -21,6 +21,12 @@ import { save } from '@/systems/SaveManager';
 import { SCORE, clearBonuses, stompPoints } from '@/systems/scoring';
 import { sfx } from '@/systems/Sfx';
 import { TuningPanel } from '@/ui/TuningPanel';
+import { DTEX } from '@/core/decodeTextures';
+import type { FirewallExit } from '@/entities/FirewallExit';
+import type { Letter } from '@/entities/pickups/Letter';
+import type { PowerUp } from '@/entities/pickups/PowerUp';
+import type { Trap } from '@/entities/traps/Trap';
+import { Password, shuffled } from '@/systems/Password';
 import type { LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
@@ -30,6 +36,14 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  /** Packet Saws and Firewall lasers: deadly while `deadly` is true. */
+  traps: Phaser.Physics.Arcade.Group;
+  /** Backup Shield and 2x Cache. */
+  pickups: Phaser.Physics.Arcade.Group;
+  /** Password letters. */
+  letters: Phaser.Physics.Arcade.Group;
+  /** Exit firewalls that open when the password is decoded. */
+  gates: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -94,7 +108,18 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      traps: this.physics.add.group({ allowGravity: false, immovable: true }),
+      pickups: this.physics.add.group({ allowGravity: false }),
+      letters: this.physics.add.group({ allowGravity: false }),
+      gates: this.physics.add.staticGroup(),
     };
+
+    // The password must exist before the level spawns its letters.
+    this.password = def.password ? new Password(def.password.toUpperCase()) : null;
+    this.shielded = false;
+    this.cacheUntil = 0;
+    this.lockedToastAt = 0;
+    this.overclockActive = false;
 
     this.level = new LevelManager(this, def);
     this.level.build();
@@ -104,6 +129,14 @@ export class GameScene extends Phaser.Scene {
 
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
+    this.lastSafe = { x: spawn.x, y: spawn.y };
+    this.aura = this.add
+      .image(spawn.x, spawn.y, DTEX.aura)
+      .setDepth(DEPTH.player + 1)
+      .setVisible(false);
+
+    // Overclock carries across levels once the run score is high enough.
+    if (gameState.score >= SCORE.overclockAt) this.activateOverclock(false);
 
     // Keep the player inside the level's left and right edges. Top and bottom
     // stay open: springs may launch above the map, and pits must still kill.
@@ -151,11 +184,27 @@ export class GameScene extends Phaser.Scene {
     if (this.tuning?.isOpen) return;
 
     if (input.consumeFlip()) this.tryFlip();
+    const risingBefore = this.player.body.velocity.y < -60;
     this.player.update(time, delta);
     this.carryRiders();
-    if (this.player.body.blocked.down) this.stompChain = 0;
+    const body = this.player.body;
+    if (body.blocked.down) {
+      this.stompChain = 0;
+      // Remember solid ground for Backup Shield respawns.
+      if (this.level.isSafeGroundAt(body.center.x, body.bottom + 2)) {
+        this.lastSafe = { x: this.player.x, y: this.player.y };
+      }
+    }
+    // Head bonk: hit a ceiling while rising.
+    if (risingBefore && body.blocked.up && time > this.bonkAt) {
+      this.bonkAt = time + 200;
+      sfx.play('bonk');
+      this.burst(this.player.x, body.top, 0xdbe7ff, 4);
+    }
+    this.aura.setPosition(this.player.x, this.player.y).setVisible(this.shielded);
+    if (!this.overclockActive && gameState.score >= SCORE.overclockAt) this.activateOverclock(true);
 
-    if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+    if (this.player.y > this.level.heightPx + 120) this.killPlayer('pit');
   }
 
   /* ------------------------------------------------------------- setup */
@@ -175,6 +224,17 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.groups.platforms);
     this.physics.add.collider(this.player, this.level.bits.blue);
     this.physics.add.collider(this.player, this.level.bits.red);
+    this.physics.add.collider(this.player, this.groups.gates);
+    this.physics.add.collider(this.groups.enemies, this.groups.gates);
+    this.physics.add.overlap(this.player, this.groups.traps, (_p, trap) => {
+      if ((trap as unknown as Trap).deadly) this.killPlayer();
+    });
+    this.physics.add.overlap(this.player, this.groups.pickups, (_p, item) => {
+      this.handlePowerUp(item as PowerUp);
+    });
+    this.physics.add.overlap(this.player, this.groups.letters, (_p, letter) => {
+      this.handleLetter(letter as Letter);
+    });
     this.physics.add.collider(this.player, this.level.crumbles, (_p, block) => {
       // Only crumble when stood on, not when bumped from the side or below.
       if (this.player.body.blocked.down || this.player.body.touching.down) {
@@ -252,6 +312,115 @@ export class GameScene extends Phaser.Scene {
     bus.emit('bits:flipped', { phase: next });
   }
 
+  /* ------------------------------------------------ decode & power-ups */
+
+  password: Password | null = null;
+  shielded = false;
+  private cacheUntil = 0;
+  private lockedToastAt = 0;
+  private overclockActive = false;
+  private lastSafe = { x: 0, y: 0 };
+  private aura!: Phaser.GameObjects.Image;
+  private bonkAt = 0;
+  private scrambleUntil = 0;
+
+  /** Seconds of 2x Cache left (0 when inactive). Read by the HUD. */
+  get cacheSecondsLeft(): number {
+    return Math.max(0, Math.ceil((this.cacheUntil - this.time.now) / 1000));
+  }
+
+  /** Score multiplier: 2 while a 2x Cache is active. */
+  get multiplier(): number {
+    return this.time.now < this.cacheUntil ? 2 : 1;
+  }
+
+  private handleLetter(letter: Letter): void {
+    if (!this.password || letter.collected || this.time.now < this.scrambleUntil) return;
+    const result = this.password.collect(letter.index);
+    if (result === 'ignored') return;
+
+    if (result === 'wrong') {
+      // Scramble: every letter comes back and they swap places.
+      this.scrambleUntil = this.time.now + 700;
+      sfx.play('deny');
+      this.hitstop(60);
+      this.cameras.main.shake(160, 0.006);
+      const letters = this.groups.letters.getChildren() as Letter[];
+      const spots = shuffled(letters.map((l) => ({ x: l.x, y: l.y })));
+      letters.forEach((l, i) => {
+        l.restore();
+        l.moveTo(spots[i].x, spots[i].y);
+      });
+      bus.emit('toast', { text: `Wrong order! The letters scrambled. ${this.password.display}` });
+      bus.emit('password:changed', { display: this.password.display, decoded: false });
+      return;
+    }
+
+    letter.collect();
+    gameState.addScore(SCORE.letter * this.multiplier);
+    sfx.play('oracle');
+    this.popup(letter.x, letter.y - 18, letter.char, '#7ef2d0');
+    bus.emit('password:changed', { display: this.password.display, decoded: result === 'decoded' });
+
+    if (result === 'decoded') {
+      gameState.addScore(SCORE.decoded * this.multiplier);
+      sfx.play('gate');
+      this.cameras.main.flash(200, 126, 242, 208);
+      for (const gate of this.groups.gates.getChildren()) (gate as FirewallExit).unlock();
+      bus.emit('toast', {
+        text: `DECODED: ${this.password.word}! The firewall is down. Go to the flag!`,
+      });
+    }
+  }
+
+  private handlePowerUp(item: PowerUp): void {
+    if (!item.take()) return;
+    sfx.play('oracle');
+    if (item.kind === 'shield') {
+      this.shielded = true;
+      this.popup(item.x, item.y - 16, 'BACKUP SHIELD', '#7ef2d0');
+      bus.emit('toast', { text: 'Backup Shield: your next hit, spike or fall costs no life.' });
+    } else {
+      this.cacheUntil = this.time.now + SCORE.cacheSeconds * 1000;
+      this.popup(item.x, item.y - 16, '2× POINTS', '#ffd166');
+      this.player.setTint(0xffe08a);
+      this.time.delayedCall(SCORE.cacheSeconds * 1000, () => {
+        if (this.multiplier === 1 && this.player?.active) this.player.clearTint();
+      });
+    }
+  }
+
+  /** Use up the Backup Shield if the hero has one. Returns true if it did. */
+  private consumeShield(): boolean {
+    if (!this.shielded) return false;
+    this.shielded = false;
+    this.popup(this.player.x, this.player.y - 30, 'SHIELD SAVED YOU', '#7ef2d0');
+    this.burst(this.player.x, this.player.y, 0x7ef2d0, 12);
+    return true;
+  }
+
+  /** Overclock: every enemy grows and speeds up once the run score is high. */
+  private activateOverclock(announce: boolean): void {
+    this.overclockActive = true;
+    for (const child of this.groups.enemies.getChildren()) (child as Enemy).overclock();
+    if (announce) {
+      sfx.play('gate');
+      this.cameras.main.shake(200, 0.004);
+      bus.emit('toast', {
+        text: `OVERCLOCK! ${SCORE.overclockAt}+ points: enemies are bigger and faster (and worth more).`,
+      });
+    }
+  }
+
+  /** A tiny freeze that sells an impact. */
+  private hitstop(ms: number): void {
+    if (this.physics.world.isPaused) return;
+    this.physics.pause();
+    this.time.delayedCall(ms, () => {
+      if (!this.tuning?.isOpen) this.physics.resume();
+    });
+  }
+
   /** Open or close the tuning panel. The game freezes while it is open. */
   private toggleTuning(): void {
     if (this.finished || this.dying) return;
@@ -274,13 +443,15 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    if (this.multiplier > 1) gameState.addScore(SCORE.coin * (this.multiplier - 1));
     sfx.play('coin');
-    this.popup(coin.x, coin.y - 10, `+${SCORE.coin}`, '#ffe9a8');
+    this.popup(coin.x, coin.y - 10, `+${SCORE.coin * this.multiplier}`, '#ffe9a8');
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
   private handleEnemy(enemy: Enemy): void {
     if (!enemy.alive || this.finished || this.dying) return;
+    if (this.time.now < enemy.harmlessUntil) return;
 
     const player = this.player;
     // A stomp needs the player to have been ABOVE the enemy on the previous
@@ -295,10 +466,18 @@ export class GameScene extends Phaser.Scene {
     const stomping = player.body.velocity.y > 0 && prevBottom <= enemy.body.top + 4 && overEnemy;
 
     if (stomping) {
-      enemy.kill();
+      const defeated = enemy.stomp();
       player.bounce();
+      if (!defeated) {
+        // Tough enemy (Lag Snail): no points yet, and no contact damage while
+        // the hero bounces off it.
+        enemy.harmlessUntil = this.time.now + 350;
+        sfx.play('bonk');
+        this.popup(enemy.x, enemy.y - 20, 'HIT!', '#ffd166');
+        return;
+      }
       this.stompChain += 1;
-      const points = stompPoints(enemy.points, this.stompChain);
+      const points = stompPoints(enemy.points, this.stompChain) * this.multiplier;
       gameState.addScore(points);
       sfx.play('stomp');
       this.popup(
@@ -314,8 +493,10 @@ export class GameScene extends Phaser.Scene {
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     sfx.play('hurt');
+    this.hitstop(70);
     this.cameras.main.shake(90, 0.006);
     this.burst(player.x, player.y, 0xff6b6b, 5);
+    if (this.consumeShield()) return;
     if (!gameState.loseLife()) this.gameOver();
   }
 
@@ -331,9 +512,26 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------- state */
 
-  private killPlayer(): void {
+  /**
+   * Lose a life (or the Backup Shield). Hazards are ignored while the hero is
+   * still blinking from a hit; falling into a pit never is.
+   */
+  private killPlayer(cause: 'hazard' | 'pit' = 'hazard'): void {
     if (this.dying || this.finished) return;
+    if (cause === 'hazard' && this.player.isInvulnerable(this.time.now)) return;
+    if (this.shielded) {
+      // Backup Shield: no life lost, respawn on the last solid ground.
+      this.consumeShield();
+      sfx.play('hurt');
+      this.hitstop(90);
+      this.player.body.reset(this.lastSafe.x, this.lastSafe.y);
+      this.player.hurt(this.player.x, this.time.now);
+      this.player.body.setVelocity(0, -200);
+      this.cameras.main.flash(160, 126, 242, 208);
+      return;
+    }
     this.dying = true;
+    this.hitstop(80);
 
     this.player.kill();
     sfx.play('die');
@@ -354,6 +552,16 @@ export class GameScene extends Phaser.Scene {
 
   private completeLevel(): void {
     if (this.finished || this.dying) return;
+    if (this.password && !this.password.decoded) {
+      if (this.time.now > this.lockedToastAt) {
+        this.lockedToastAt = this.time.now + 2500;
+        sfx.play('deny');
+        bus.emit('toast', {
+          text: `Firewall locked. Decode the password first: ${this.password.display}`,
+        });
+      }
+      return;
+    }
     this.finished = true;
 
     // Keep the body enabled so a player who touched the flag mid-air falls

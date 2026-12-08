@@ -4,6 +4,14 @@ import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
+import { ByteBat } from '@/entities/enemies/ByteBat';
+import { GlitchBug } from '@/entities/enemies/GlitchBug';
+import { LagSnail } from '@/entities/enemies/LagSnail';
+import { FirewallExit } from '@/entities/FirewallExit';
+import { Letter } from '@/entities/pickups/Letter';
+import { PowerUp } from '@/entities/pickups/PowerUp';
+import { LaserGate } from '@/entities/traps/LaserGate';
+import { PacketSaw } from '@/entities/traps/PacketSaw';
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐
@@ -46,6 +54,50 @@ registerEntity('npc.keeper', (scene, spec) => {
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
+
+/* Corrupted Sector cast ------------------------------------------------ */
+
+registerEntity('enemy.bug', (scene, spec) => new GlitchBug(scene, spec.x, spec.y));
+registerEntity('enemy.snail', (scene, spec) => new LagSnail(scene, spec.x, spec.y));
+registerEntity(
+  'enemy.bat',
+  (scene, spec) =>
+    new ByteBat(scene, spec.x, spec.y, {
+      dx: spec.dx === undefined ? undefined : Number(spec.dx),
+      dy: spec.dy === undefined ? undefined : Number(spec.dy),
+    }),
+);
+registerEntity(
+  'trap.saw',
+  (scene, spec) =>
+    new PacketSaw(scene, spec.x, spec.y, {
+      dx: Number(spec.dx ?? 0),
+      dy: Number(spec.dy ?? 0),
+      speed: spec.speed === undefined ? undefined : Number(spec.speed),
+    }),
+);
+registerEntity(
+  'trap.laser',
+  (scene, spec) =>
+    new LaserGate(scene, spec.x, spec.y, {
+      h: spec.h === undefined ? undefined : Number(spec.h),
+      onMs: spec.onMs === undefined ? undefined : Number(spec.onMs),
+      offMs: spec.offMs === undefined ? undefined : Number(spec.offMs),
+      offsetMs: spec.offsetMs === undefined ? undefined : Number(spec.offsetMs),
+    }),
+);
+registerEntity('power.shield', (scene, spec) => new PowerUp(scene, spec.x, spec.y, 'shield'));
+registerEntity('power.cache', (scene, spec) => new PowerUp(scene, spec.x, spec.y, 'cache'));
+registerEntity('letter', (scene, spec) => {
+  const char = String(spec.char ?? '?').toUpperCase();
+  const index =
+    spec.index === undefined ? (scene.password?.word.indexOf(char) ?? -1) : Number(spec.index);
+  return new Letter(scene, spec.x, spec.y, char, index);
+});
+registerEntity(
+  'firewall',
+  (scene, spec) => new FirewallExit(scene, spec.x, spec.y, Number(spec.h ?? 4)),
+);
 
 // TODO(workshop): register your NPC here (challenge 1).
 // TODO(workshop): register your enemy here (challenge 2).

@@ -84,7 +84,7 @@ export class HudScene extends Phaser.Scene {
         backgroundColor: '#0b1220cc',
         padding: { x: 12, y: 6 },
         align: 'center',
-        wordWrap: { width: 560 },
+        wordWrap: { width: 480 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
@@ -92,6 +92,21 @@ export class HudScene extends Phaser.Scene {
 
     this.refreshStats();
     this.createPhaseChip();
+    this.createDecodePanel();
+
+    this.powerText = this.add
+      .text(GAME.WIDTH - 16, 64, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#7ef2d0',
+        align: 'right',
+        backgroundColor: '#0b1220aa',
+        padding: { x: 6, y: 3 },
+      })
+      .setOrigin(1, 0)
+      .setDepth(DEPTH.hud)
+      .setVisible(false);
 
     this.unsubscribers.push(
       bus.on('coins:changed', () => this.refreshStats()),
@@ -99,10 +114,12 @@ export class HudScene extends Phaser.Scene {
       bus.on('lives:changed', () => this.refreshStats()),
       bus.on('toast', ({ text }) => this.showToast(text)),
       bus.on('bits:flipped', ({ phase }) => this.setPhaseChip(phase)),
+      bus.on('password:changed', ({ display, decoded }) => this.setDecode(display, decoded)),
     );
 
-    if (level?.hint) {
-      this.time.delayedCall(400, () => this.showToast(level.hint ?? ''));
+    const intro = level?.rule ?? level?.hint;
+    if (intro) {
+      this.time.delayedCall(400, () => this.showToast(intro));
     }
 
     if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
@@ -118,6 +135,59 @@ export class HudScene extends Phaser.Scene {
   }
 
   private phaseChip?: Phaser.GameObjects.Text;
+  private decodeText?: Phaser.GameObjects.Text;
+  private powerText!: Phaser.GameObjects.Text;
+
+  /** Shield / 2x status, polled from the game scene every frame. */
+  override update(): void {
+    const game = this.scene.get(SCENES.GAME) as GameScene;
+    if (!game?.player) return;
+    const parts: string[] = [];
+    if (game.shielded) parts.push('◆ SHIELD');
+    const cache = game.cacheSecondsLeft;
+    if (cache > 0) parts.push(`2× POINTS ${cache}s`);
+    const text = parts.join('\n');
+    if (this.powerText.text !== text) this.powerText.setText(text).setVisible(text.length > 0);
+  }
+
+  /** "DECODE  B _ _" plus the riddle, on levels with a password. */
+  private createDecodePanel(): void {
+    const game = this.scene.get(SCENES.GAME) as GameScene;
+    const level = getLevel(this.levelId);
+    if (!game.password) return;
+    this.decodeText = this.add
+      .text(16, 62, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#7ef2d0',
+        backgroundColor: '#0b1220cc',
+        padding: { x: 8, y: 5 },
+      })
+      .setDepth(DEPTH.hud);
+    if (level?.riddle) {
+      this.add
+        .text(16, 92, `“${level.riddle}”`, {
+          fontFamily: GAME.FONT,
+          fontSize: '12px',
+          fontStyle: 'italic',
+          color: '#c9d6e8',
+          backgroundColor: '#0b1220aa',
+          padding: { x: 8, y: 4 },
+          wordWrap: { width: 176 },
+        })
+        .setDepth(DEPTH.hud);
+    }
+    this.setDecode(game.password.display, game.password.decoded);
+  }
+
+  private setDecode(display: string, decoded: boolean): void {
+    if (!this.decodeText) return;
+    this.decodeText
+      .setText(decoded ? `DECODED ✓ ${display.replace(/ /g, '')}` : `DECODE  ${display}`)
+      .setColor(decoded ? '#b7f0c8' : '#7ef2d0');
+    this.tweens.add({ targets: this.decodeText, scale: { from: 1.15, to: 1 }, duration: 160 });
+  }
 
   /** "X ▣ BLUE" indicator, only on levels that have Bit-Flip blocks. */
   private createPhaseChip(): void {

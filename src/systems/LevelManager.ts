@@ -88,6 +88,12 @@ export class LevelManager {
     return this.solidGrid.has(key) || this.onewayGrid.has(key) || this.bitGrid[this.phase].has(key);
   }
 
+  /** Ground that cannot vanish (solid or one-way). Used for shield respawns. */
+  isSafeGroundAt(px: number, py: number): boolean {
+    const key = `${Math.floor(px / this.tileSize)},${Math.floor(py / this.tileSize)}`;
+    return this.solidGrid.has(key) || this.onewayGrid.has(key);
+  }
+
   /** True when the level has any Bit-Flip blocks at all. */
   get hasBits(): boolean {
     return this.bitImages.blue.length + this.bitImages.red.length > 0;

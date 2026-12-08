@@ -32,6 +32,30 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   protected abstract tick(time: number, delta: number): void;
 
+  /** True once Overclock has powered this enemy up. */
+  overclocked = false;
+  /** No contact damage until this time (set right after a non-lethal stomp). */
+  harmlessUntil = 0;
+
+  /**
+   * The hero landed on this enemy. Return true when it is defeated. Override
+   * for enemies that take more than one stomp.
+   */
+  stomp(): boolean {
+    this.kill();
+    return true;
+  }
+
+  /** Overclock: bigger, faster, worth more. Called once per enemy. */
+  overclock(): void {
+    if (this.overclocked || !this.alive) return;
+    this.overclocked = true;
+    this.speed *= 1.35;
+    this.points = Math.round(this.points * 1.5);
+    this.setTint(0xffb3c0);
+    this.scene.tweens.add({ targets: this, scale: 1.3, duration: 260, ease: 'Back.easeOut' });
+  }
+
   /** Stomped: flatten, fade, then remove. */
   kill(): void {
     if (!this.alive) return;

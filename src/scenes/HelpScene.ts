@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { RULEBOOK } from '@/systems/scoring';
-import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
 
 interface HelpData {
@@ -17,6 +16,7 @@ const CONTROLS: Array<[string, string]> = [
   ['S / ↓', 'drop through wooden planks'],
   ['Esc / P', 'pause'],
   ['R', 'restart level'],
+  ['X  (or K / Shift)', 'Bit-Flip: swap which colour, Blue or Red, is solid'],
   ['M', 'sound on / off'],
   ['~', 'tuning panel (game pauses)'],
 ];
@@ -59,25 +59,25 @@ export class HelpScene extends Phaser.Scene {
     this.add
       .text(
         GAME.WIDTH / 2,
-        392,
+        398,
         [
           'Reach the flag to clear a level. You have 3 lives per run.',
-          'Spikes and pits cost a life. Touching an enemy from the side costs a life.',
-          'Dying restarts the level and takes back the coins and points from that attempt.',
-          `High score: ${save.highScore}`,
+          'From level 3: DECODE the password. Collect its letters IN ORDER to open the red firewall.',
+          'A wrong letter scrambles them all. The riddle (top left) tells you the word.',
+          'Lag Snail: 2 stomps. Saws, lasers, spikes and pits cost a life; a Backup Shield saves one.',
         ].join('\n'),
         {
           fontFamily: GAME.FONT,
-          fontSize: '14px',
+          fontSize: '13px',
           color: '#c9d6e8',
           align: 'center',
-          lineSpacing: 6,
+          lineSpacing: 3,
         },
       )
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
-    new Button(this, GAME.WIDTH / 2, 505, 'Got it  (Esc)', {
+    new Button(this, GAME.WIDTH / 2, 510, 'Got it  (Esc)', {
       primary: true,
       onClick: () => this.close(),
     });
@@ -89,15 +89,15 @@ export class HelpScene extends Phaser.Scene {
 
   private column(x: number, title: string, rows: Array<[string, string]>, color: string): void {
     this.add
-      .text(x, 92, title, { fontFamily: GAME.MONO, fontSize: '15px', color })
+      .text(x, 90, title, { fontFamily: GAME.MONO, fontSize: '15px', color })
       .setDepth(DEPTH.overlay);
     rows.forEach(([left, right], i) => {
-      const y = 122 + i * 34;
+      const y = 118 + i * 27;
       this.add
-        .text(x, y, left, { fontFamily: GAME.MONO, fontSize: '13px', color: '#ffffff' })
+        .text(x, y, left, { fontFamily: GAME.MONO, fontSize: '12px', color: '#ffffff' })
         .setDepth(DEPTH.overlay);
       this.add
-        .text(x + 4, y + 15, right, {
+        .text(x + 4, y + 13, right, {
           fontFamily: GAME.FONT,
           fontSize: '12px',
           color: '#9fb4cc',

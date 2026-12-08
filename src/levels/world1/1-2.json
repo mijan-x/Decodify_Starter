@@ -191,7 +191,7 @@
       "y": 14
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.snail",
       "x": 32,
       "y": 14
     },
@@ -218,5 +218,6 @@
       "x": 69,
       "y": 14
     }
-  ]
+  ],
+  "rule": "Reach the flag. Springs launch you high; the Lag Snail needs TWO stomps."
 }

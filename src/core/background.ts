@@ -20,7 +20,7 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
   sun.fillCircle(GAME.WIDTH - 150, 110, 52);
 
   const farWidth = widthPx * 0.25 + GAME.WIDTH;
-  const far = scene.add.graphics().setScrollFactor(0.25).setDepth(DEPTH.hills);
+  const far = scene.add.graphics().setScrollFactor(0.25, 0).setDepth(DEPTH.hills);
   far.fillStyle(theme.hillFar, 1);
   for (let x = -80; x < farWidth + 200; x += 180) {
     far.fillEllipse(x, GAME.HEIGHT - 6, 340, 220);
@@ -29,7 +29,7 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
   const nearWidth = widthPx * 0.45 + GAME.WIDTH;
   const near = scene.add
     .graphics()
-    .setScrollFactor(0.45)
+    .setScrollFactor(0.45, 0) // horizontal parallax only: tall levels keep hills at the bottom
     .setDepth(DEPTH.hills + 1);
   near.fillStyle(theme.hillNear, 1);
   for (let x = 40; x < nearWidth + 200; x += 240) {
@@ -37,7 +37,7 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
   }
 
   const cloudWidth = widthPx * 0.1 + GAME.WIDTH;
-  const clouds = scene.add.graphics().setScrollFactor(0.1).setDepth(DEPTH.clouds);
+  const clouds = scene.add.graphics().setScrollFactor(0.1, 0).setDepth(DEPTH.clouds);
   clouds.fillStyle(theme.cloud, 0.75);
   let seed = 3;
   for (let x = 0; x < cloudWidth + 300; x += 260) {

@@ -22,6 +22,14 @@ export const THEMES: Record<ThemeName, Theme> = {
     cloud: 0x4b4e73,
     accent: 0x8f7bd8,
   },
+  /** Corrupted Sector: a dark circuit-board world. */
+  circuit: {
+    sky: 0x0d1b2a,
+    hillFar: 0x14324a,
+    hillNear: 0x1b4965,
+    cloud: 0x3a86ff,
+    accent: 0x7ef2d0,
+  },
   dusk: {
     sky: 0x3b2b57,
     hillFar: 0x5b3f74,

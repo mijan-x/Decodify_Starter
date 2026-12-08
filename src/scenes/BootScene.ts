@@ -5,6 +5,7 @@ import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
+import { createDecodeTextures } from '@/core/decodeTextures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
 import { sfx } from '@/systems/Sfx';
@@ -23,6 +24,7 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     loadTuningOverrides();
     createGameTextures(this);
+    createDecodeTextures(this);
     this.scene.start(SCENES.PRELOAD);
   }
 }
