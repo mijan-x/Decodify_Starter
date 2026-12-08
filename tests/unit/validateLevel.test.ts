@@ -69,3 +69,27 @@ describe('validateLevel', () => {
     expect(errors.join('\n')).toContain('non-empty');
   });
 });
+
+describe('Bit-Flip and corrupt tiles', () => {
+  const base = {
+    id: 'bit',
+    world: 1,
+    name: 'Bits',
+    legend: { '#': 'solid', B: 'bitBlue', R: 'bitRed', C: 'crumble' },
+    map: ['.BRC.', '#####'],
+    objects: [{ type: 'goal', x: 4, y: 0 }],
+  };
+
+  it('accepts bitBlue, bitRed and crumble tile kinds', () => {
+    expect(validateLevel({ ...base, playerStart: { x: 0, y: 0 } }).errors).toEqual([]);
+  });
+
+  it('rejects a spawn inside a blue block (levels start blue)', () => {
+    const errors = validateLevel({ ...base, playerStart: { x: 1, y: 0 } }).errors;
+    expect(errors.some((e) => e.includes('inside a solid tile'))).toBe(true);
+  });
+
+  it('allows a spawn inside a red block (red starts as a ghost)', () => {
+    expect(validateLevel({ ...base, playerStart: { x: 2, y: 0 } }).errors).toEqual([]);
+  });
+});

@@ -10,12 +10,15 @@ const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const DOWN_KEYS = ['ArrowDown', 'KeyS'];
 const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
+/** Bit-Flip. X is the main key; K and Shift are alternatives. */
+const FLIP_KEYS = ['KeyX', 'KeyK', 'ShiftLeft', 'ShiftRight'];
 
 const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS]);
 
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
+  private flipQueued = false;
   private touch = { left: false, right: false, jump: false };
 
   constructor() {
@@ -46,6 +49,7 @@ class InputManager {
   private scrollBlocked = false;
 
   private onKeyDown = (event: KeyboardEvent): void => {
+    if (FLIP_KEYS.includes(event.code) && !event.repeat) this.flipQueued = true;
     if (CAPTURED.has(event.code)) {
       if (event.repeat) return;
       this.held.add(event.code);
@@ -85,6 +89,12 @@ class InputManager {
    * Returns true exactly once per jump press. The player calls this every
    * frame; the result feeds the jump buffer.
    */
+  consumeFlip(): boolean {
+    if (!this.flipQueued) return false;
+    this.flipQueued = false;
+    return true;
+  }
+
   consumeJump(): boolean {
     if (!this.jumpQueued) return false;
     this.jumpQueued = false;
@@ -92,7 +102,11 @@ class InputManager {
   }
 
   /** Called by on-screen touch buttons. */
-  setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
+  setTouch(action: 'left' | 'right' | 'jump' | 'flip', down: boolean): void {
+    if (action === 'flip') {
+      if (down) this.flipQueued = true;
+      return;
+    }
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
   }
@@ -100,6 +114,7 @@ class InputManager {
   /** Drop transient state between levels so a held key does not leak. */
   clearTransient(): void {
     this.jumpQueued = false;
+    this.flipQueued = false;
   }
 
   destroy(): void {

@@ -6,7 +6,19 @@
  */
 
 /** The kinds of tile the level loader understands. */
-export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
+export type TileKind =
+  | 'solid'
+  | 'oneway'
+  | 'spike'
+  | 'spring'
+  /** Bit-Flip blocks: solid only while their colour is the active phase. */
+  | 'bitBlue'
+  | 'bitRed'
+  /** Corrupt block: vanishes shortly after being stood on, then returns. */
+  | 'crumble';
+
+/** Which Bit-Flip colour is currently solid. */
+export type BitPhase = 'blue' | 'red';
 
 /** A point in **tile** units (fractional values are allowed). */
 export interface TilePoint {
@@ -76,6 +88,7 @@ export interface GameEvents {
   'level:complete': { levelId: string; coins: number; score: number; lives: number };
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
+  'bits:flipped': { phase: BitPhase };
   'tuning:changed': { key: string; value: number };
 }
 

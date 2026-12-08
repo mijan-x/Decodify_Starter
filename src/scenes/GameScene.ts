@@ -7,6 +7,7 @@ import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
 import type { Coin } from '@/entities/Coin';
+import type { Crumble } from '@/entities/Crumble';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
@@ -149,6 +150,7 @@ export class GameScene extends Phaser.Scene {
     // The world freezes while the tuning panel is open.
     if (this.tuning?.isOpen) return;
 
+    if (input.consumeFlip()) this.tryFlip();
     this.player.update(time, delta);
     this.carryRiders();
     if (this.player.body.blocked.down) this.stompChain = 0;
@@ -171,10 +173,21 @@ export class GameScene extends Phaser.Scene {
     // Hold Down to drop through one-way platforms.
     this.physics.add.collider(this.player, this.level.oneways, undefined, () => !input.down);
     this.physics.add.collider(this.player, this.groups.platforms);
+    this.physics.add.collider(this.player, this.level.bits.blue);
+    this.physics.add.collider(this.player, this.level.bits.red);
+    this.physics.add.collider(this.player, this.level.crumbles, (_p, block) => {
+      // Only crumble when stood on, not when bumped from the side or below.
+      if (this.player.body.blocked.down || this.player.body.touching.down) {
+        if (this.player.body.bottom <= (block as Crumble).body.top + 2) (block as Crumble).step();
+      }
+    });
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
+    this.physics.add.collider(this.groups.enemies, this.level.bits.blue);
+    this.physics.add.collider(this.groups.enemies, this.level.bits.red);
+    this.physics.add.collider(this.groups.enemies, this.level.crumbles);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
@@ -215,6 +228,28 @@ export class GameScene extends Phaser.Scene {
       const muted = sfx.toggleMute();
       bus.emit('toast', { text: muted ? 'Sound off (M)' : 'Sound on (M)' });
     });
+  }
+
+  /**
+   * Bit-Flip: swap which colour of block is solid. Refused (with a buzz) when
+   * a block of the new colour would appear inside the hero.
+   */
+  private tryFlip(): void {
+    if (!this.level.hasBits) return;
+    const next = this.level.phase === 'blue' ? 'red' : 'blue';
+    const b = this.player.body;
+    if (this.level.bitOverlaps(next, b.left + 1, b.top + 1, b.right - 1, b.bottom - 1)) {
+      sfx.play('deny');
+      this.player.setTint(0xffe066);
+      this.time.delayedCall(120, () => this.player.clearTint());
+      bus.emit('toast', { text: "Can't flip: a block would appear inside you" });
+      return;
+    }
+    this.level.setPhase(next);
+    sfx.play('flip');
+    const flash = next === 'blue' ? [58, 134, 255] : [255, 77, 109];
+    this.cameras.main.flash(90, flash[0], flash[1], flash[2], true);
+    bus.emit('bits:flipped', { phase: next });
   }
 
   /** Open or close the tuning panel. The game freezes while it is open. */

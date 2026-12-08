@@ -22,7 +22,9 @@ export type SfxName =
   | 'pause'
   | 'flip'
   | 'gate'
-  | 'oracle';
+  | 'oracle'
+  | 'deny'
+  | 'bonk';
 
 const MUTE_KEY = 'decodify.mute.v1';
 
@@ -72,6 +74,11 @@ const SOUNDS: Record<SfxName, Note[]> = {
     { at: 0, freq: 196, dur: 0.12, type: 'sawtooth', vol: 0.1 },
     { at: 0.12, freq: 392, dur: 0.25, type: 'sawtooth', vol: 0.1 },
   ],
+  deny: [
+    { at: 0, freq: 140, dur: 0.09, type: 'square', vol: 0.12 },
+    { at: 0.1, freq: 110, dur: 0.12, type: 'square', vol: 0.12 },
+  ],
+  bonk: [{ at: 0, freq: 160, to: 90, dur: 0.08, type: 'triangle', vol: 0.25 }],
   oracle: [
     { at: 0, freq: 1175, dur: 0.07, type: 'sine', vol: 0.12 },
     { at: 0.08, freq: 1568, dur: 0.12, type: 'sine', vol: 0.12 },

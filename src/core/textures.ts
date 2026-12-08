@@ -26,6 +26,11 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  bitBlue: 'bit-blue',
+  bitBlueGhost: 'bit-blue-ghost',
+  bitRed: 'bit-red',
+  bitRedGhost: 'bit-red-ghost',
+  crumble: 'tile-crumble',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -131,6 +136,76 @@ function drawOneway(ctx: Ctx): void {
     ctx.lineTo(cx + 4, 18);
     ctx.stroke();
   }
+}
+
+/** Bit-Flip block. Solid: filled with a circuit pattern. Ghost: dashed outline. */
+function drawBit(color: string, light: string, digit: string, ghost: boolean) {
+  return (ctx: Ctx): void => {
+    ctx.clearRect(0, 0, 32, 32);
+    if (ghost) {
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(2, 2, 28, 28);
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = color;
+      ctx.font = 'bold 14px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(digit, 16, 17);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 32, 32);
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, 32, 4);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fillRect(0, 28, 32, 4);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(4, 10);
+    ctx.lineTo(10, 10);
+    ctx.lineTo(10, 22);
+    ctx.moveTo(28, 22);
+    ctx.lineTo(22, 22);
+    ctx.lineTo(22, 10);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.font = 'bold 14px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(digit, 16, 17);
+  };
+}
+
+/** Corrupt block: glitchy purple stone with cracks. */
+function drawCrumble(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#5b3f8c';
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.fillStyle = '#8b6cc7';
+  ctx.fillRect(0, 0, 32, 4);
+  const bands = ['#ff4d6d', '#3a86ff', '#7ef2d0'];
+  bands.forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect((i * 11 + 3) % 28, 8 + i * 7, 10, 2);
+  });
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(8, 4);
+  ctx.lineTo(13, 14);
+  ctx.lineTo(9, 22);
+  ctx.moveTo(22, 4);
+  ctx.lineTo(19, 16);
+  ctx.lineTo(25, 28);
+  ctx.stroke();
 }
 
 function drawSpike(ctx: Ctx): void {
@@ -441,6 +516,11 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
   makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
+  makeCanvas(scene, TEX.bitBlue, 32, 32, drawBit('#3a86ff', '#8ec5ff', '0', false));
+  makeCanvas(scene, TEX.bitBlueGhost, 32, 32, drawBit('#3a86ff', '#8ec5ff', '0', true));
+  makeCanvas(scene, TEX.bitRed, 32, 32, drawBit('#ff4d6d', '#ffa3b3', '1', false));
+  makeCanvas(scene, TEX.bitRedGhost, 32, 32, drawBit('#ff4d6d', '#ffa3b3', '1', true));
+  makeCanvas(scene, TEX.crumble, 32, 32, drawCrumble);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);

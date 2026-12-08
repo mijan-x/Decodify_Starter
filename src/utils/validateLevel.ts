@@ -106,7 +106,9 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     fail('`playerStart` is outside the map');
   } else {
     const startChar = rows[Math.floor(start.y)]?.[Math.floor(start.x)] ?? '.';
-    if (kindForChar(level as LevelDef, startChar) === 'solid') {
+    const startKind = kindForChar(level as LevelDef, startChar);
+    // Levels always start in the blue phase, so blue blocks are solid at spawn.
+    if (startKind === 'solid' || startKind === 'bitBlue' || startKind === 'crumble') {
       fail('`playerStart` is inside a solid tile');
     }
   }

@@ -91,12 +91,14 @@ export class HudScene extends Phaser.Scene {
       .setAlpha(0);
 
     this.refreshStats();
+    this.createPhaseChip();
 
     this.unsubscribers.push(
       bus.on('coins:changed', () => this.refreshStats()),
       bus.on('score:changed', () => this.refreshStats()),
       bus.on('lives:changed', () => this.refreshStats()),
       bus.on('toast', ({ text }) => this.showToast(text)),
+      bus.on('bits:flipped', ({ phase }) => this.setPhaseChip(phase)),
     );
 
     if (level?.hint) {
@@ -113,6 +115,33 @@ export class HudScene extends Phaser.Scene {
       this.touch?.destroy();
       this.touch = undefined;
     });
+  }
+
+  private phaseChip?: Phaser.GameObjects.Text;
+
+  /** "X ▣ BLUE" indicator, only on levels that have Bit-Flip blocks. */
+  private createPhaseChip(): void {
+    const game = this.scene.get(SCENES.GAME) as GameScene;
+    if (!game.level?.hasBits) return;
+    this.phaseChip = this.add
+      .text(GAME.WIDTH - 200, 27, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud);
+    this.setPhaseChip(game.level.phase);
+  }
+
+  private setPhaseChip(phase: 'blue' | 'red'): void {
+    if (!this.phaseChip) return;
+    this.phaseChip
+      .setText(phase === 'blue' ? 'X  ▣ BLUE 0' : 'X  ▣ RED 1')
+      .setBackgroundColor(phase === 'blue' ? '#2f6fd6' : '#d93d5c');
+    this.tweens.add({ targets: this.phaseChip, scale: { from: 1.25, to: 1 }, duration: 160 });
   }
 
   private refreshStats(): void {
