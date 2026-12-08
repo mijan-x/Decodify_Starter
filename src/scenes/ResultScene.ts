@@ -48,59 +48,70 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    const lines = complete
-      ? [
-          `Coins collected   ${data.coins}`,
-          `Score             ${data.score}`,
-          `Lives remaining   ${data.lives}`,
-        ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+    const pad = (label: string, value: string | number) =>
+      `${label.padEnd(20, ' ')}${String(value).padStart(7, ' ')}`;
+    const bonusLines = (data.bonuses ?? []).map((b) => pad(`+ ${b.label}`, `+${b.points}`));
+    const lines = [
+      pad('Coins collected', data.coins),
+      ...bonusLines,
+      pad('Total score', data.score),
+      ...(complete ? [pad('Lives remaining', data.lives)] : []),
+    ];
 
     this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
+      .text(GAME.WIDTH / 2, 204, lines.join('\n'), {
         fontFamily: GAME.MONO,
-        fontSize: '17px',
+        fontSize: '15px',
         color: '#dbe7ff',
-        align: 'center',
-        lineSpacing: 8,
+        align: 'left',
+        lineSpacing: 5,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
-    if (complete && best) {
-      this.add
-        .text(
-          GAME.WIDTH / 2,
-          316,
-          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
-          {
-            fontFamily: GAME.MONO,
-            fontSize: '13px',
-            color: '#9fb4cc',
-          },
-        )
+    const bestText = complete && best ? `best here ${best.score} pts   ·   ` : '';
+    this.add
+      .text(GAME.WIDTH / 2, 384, `${bestText}high score ${save.highScore}`, {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#9fb4cc',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+
+    if (data.newHighScore) {
+      const badge = this.add
+        .text(GAME.WIDTH / 2, 62, '★ NEW HIGH SCORE ★', {
+          fontFamily: GAME.FONT,
+          fontSize: '24px',
+          fontStyle: 'bold',
+          color: '#ffd166',
+          stroke: '#0b1220',
+          strokeThickness: 6,
+        })
         .setOrigin(0.5)
         .setDepth(DEPTH.overlay);
+      this.tweens.add({ targets: badge, scale: 1.12, duration: 420, yoyo: true, repeat: -1 });
     }
 
     if (complete && next) {
-      new Button(this, GAME.WIDTH / 2, 392, `Next: ${next.name}`, {
+      new Button(this, GAME.WIDTH / 2, 428, `Next: ${next.name}`, {
         primary: true,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
+      new Button(this, GAME.WIDTH / 2, 482, 'Retry this level', { onClick: () => this.retry() });
     } else {
-      new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
+      new Button(this, GAME.WIDTH / 2, 428, complete ? 'Back to level select' : 'Try again', {
         primary: !complete,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
+      new Button(this, GAME.WIDTH / 2, 482, 'Level select', { onClick: () => this.toSelect() });
     }
 
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 26,
+        GAME.HEIGHT - 16,
         complete && next
           ? 'ENTER  next      R  retry      ESC  level select'
           : 'ENTER / ESC  level select      R  retry',

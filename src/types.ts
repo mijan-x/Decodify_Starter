@@ -86,4 +86,8 @@ export interface RunResult {
   coins: number;
   score: number;
   lives: number;
+  /** Clear bonuses already added to `score` (complete only). */
+  bonuses?: Array<{ label: string; points: number }>;
+  /** True when this run set a new high score. */
+  newHighScore?: boolean;
 }

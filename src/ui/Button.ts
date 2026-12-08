@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sfx } from '@/systems/Sfx';
 import { GAME } from '@/config/game';
 
 export interface ButtonOptions {
@@ -44,6 +45,7 @@ export class Button extends Phaser.GameObjects.Container {
     this.on('pointerover', () => this.bg.setFillStyle(this.hover));
     this.on('pointerout', () => this.bg.setFillStyle(this.normal));
     this.on('pointerdown', () => {
+      sfx.play('click');
       this.bg.setFillStyle(this.normal);
       options.onClick();
     });

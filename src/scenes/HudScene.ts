@@ -4,6 +4,7 @@ import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { save } from '@/systems/SaveManager';
 import { TouchControls } from '@/ui/TouchControls';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -116,7 +117,9 @@ export class HudScene extends Phaser.Scene {
 
   private refreshStats(): void {
     this.coinsText.setText(`${gameState.coins}`);
-    this.scoreText.setText(`SCORE ${gameState.score}`);
+    this.scoreText.setText(
+      `SCORE ${gameState.score}   HI ${Math.max(save.highScore, gameState.score)}`,
+    );
     const filled = '♥'.repeat(gameState.lives);
     const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));
     this.livesText.setText(filled + empty);

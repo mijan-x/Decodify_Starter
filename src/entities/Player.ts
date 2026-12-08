@@ -4,6 +4,7 @@ import { TUNING } from '@/config/physics';
 import { input } from '@/systems/InputManager';
 import { approach } from '@/utils/math';
 import type { PlayerSpec } from '@/content/player';
+import { sfx } from '@/systems/Sfx';
 
 export const PLAYER_ANIM = {
   idle: 'player-idle',
@@ -96,11 +97,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // a chance to spend the press on an air jump instead.
     if (this.buffer > 0) {
       if (this.coyote > 0) {
+        sfx.play('jump');
         this.body.setVelocityY(-TUNING.jumpVelocity);
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;
       } else if (this.tryAirJump()) {
+        sfx.play('jump');
         this.buffer = 0;
         this.jumpCutDone = false;
       }

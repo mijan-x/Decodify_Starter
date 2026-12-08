@@ -17,6 +17,8 @@ import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { SCORE, clearBonuses, stompPoints } from '@/systems/scoring';
+import { sfx } from '@/systems/Sfx';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, RunResult } from '@/types';
 
@@ -48,6 +50,11 @@ export class GameScene extends Phaser.Scene {
 
   private finished = false;
   private dying = false;
+  /** Scene time when the level started (for the speed bonus). */
+  private startedAt = 0;
+  /** Stomps chained without touching the ground. */
+  private stompChain = 0;
+  private coinsInLevel = 0;
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -67,6 +74,9 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.stompChain = 0;
+    this.bonuses = [];
+    this.newHighScore = false;
     this.platformPrev.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -87,6 +97,9 @@ export class GameScene extends Phaser.Scene {
 
     this.level = new LevelManager(this, def);
     this.level.build();
+
+    this.coinsInLevel = this.groups.coins.getLength();
+    this.startedAt = this.time.now;
 
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
@@ -138,6 +151,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.carryRiders();
+    if (this.player.body.blocked.down) this.stompChain = 0;
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
   }
@@ -197,6 +211,10 @@ export class GameScene extends Phaser.Scene {
       if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => this.toggleTuning());
+    this.input.keyboard?.on('keydown-M', () => {
+      const muted = sfx.toggleMute();
+      bus.emit('toast', { text: muted ? 'Sound off (M)' : 'Sound on (M)' });
+    });
   }
 
   /** Open or close the tuning panel. The game freezes while it is open. */
@@ -221,6 +239,8 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    sfx.play('coin');
+    this.popup(coin.x, coin.y - 10, `+${SCORE.coin}`, '#ffe9a8');
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -242,13 +262,24 @@ export class GameScene extends Phaser.Scene {
     if (stomping) {
       enemy.kill();
       player.bounce();
-      gameState.addScore(enemy.points);
+      this.stompChain += 1;
+      const points = stompPoints(enemy.points, this.stompChain);
+      gameState.addScore(points);
+      sfx.play('stomp');
+      this.popup(
+        enemy.x,
+        enemy.y - 20,
+        this.stompChain > 1 ? `+${points}  x${this.stompChain}!` : `+${points}`,
+        '#d9c8ff',
+      );
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
       return;
     }
 
     if (!player.hurt(enemy.x, this.time.now)) return;
+    sfx.play('hurt');
+    this.cameras.main.shake(90, 0.006);
     this.burst(player.x, player.y, 0xff6b6b, 5);
     if (!gameState.loseLife()) this.gameOver();
   }
@@ -259,6 +290,7 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    sfx.play('spring');
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
@@ -269,6 +301,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
 
     this.player.kill();
+    sfx.play('die');
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 
@@ -280,6 +313,7 @@ export class GameScene extends Phaser.Scene {
 
   private gameOver(): void {
     if (this.finished) return;
+    this.newHighScore = save.recordHighScore(gameState.score);
     this.time.delayedCall(120, () => this.finishRun('gameover'));
   }
 
@@ -291,6 +325,16 @@ export class GameScene extends Phaser.Scene {
     // and lands instead of freezing in the sky. Input stops here.
     this.player.body.setVelocityX(0);
     this.player.body.setAccelerationX(0);
+
+    // Clear bonuses go into the score before bests and high score are saved.
+    this.bonuses = clearBonuses({
+      seconds: (this.time.now - this.startedAt) / 1000,
+      hits: gameState.levelHits,
+      coinsTaken: gameState.levelCoins,
+      coinsTotal: this.coinsInLevel,
+    });
+    for (const bonus of this.bonuses) gameState.addScore(bonus.points);
+    this.newHighScore = save.recordHighScore(gameState.score);
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
@@ -321,6 +365,8 @@ export class GameScene extends Phaser.Scene {
       coins: gameState.coins,
       score: gameState.score,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
+      bonuses: outcome === 'complete' ? this.bonuses : undefined,
+      newHighScore: this.newHighScore,
     };
 
     this.scene.stop(SCENES.HUD);
@@ -338,6 +384,7 @@ export class GameScene extends Phaser.Scene {
       this.toggleTuning(); // Esc closes the tuning panel first
       return;
     }
+    sfx.play('pause');
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
@@ -384,10 +431,13 @@ export class GameScene extends Phaser.Scene {
   /* -------------------------------------------------------- celebration */
 
   private nextHopAt = 0;
+  private bonuses: RunResult['bonuses'] = [];
+  private newHighScore = false;
 
   /** Flash, confetti and a banner. The final level gets a bigger show. */
   private celebrate(finalLevel: boolean): void {
     const cam = this.cameras.main;
+    sfx.play(finalLevel ? 'win' : 'clear');
     cam.flash(180, 255, 255, 255);
     cam.zoomTo(1.12, 500, 'Sine.easeOut');
     this.nextHopAt = this.time.now + 250;
@@ -441,6 +491,29 @@ export class GameScene extends Phaser.Scene {
   }
 
   /* ------------------------------------------------------------ effects */
+
+  /** Floating score text, e.g. "+100". */
+  private popup(x: number, y: number, text: string, color: string): void {
+    const label = this.add
+      .text(x, y, text, {
+        fontFamily: GAME.FONT,
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color,
+        stroke: '#0b1220',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects);
+    this.tweens.add({
+      targets: label,
+      y: y - 34,
+      alpha: 0,
+      duration: 700,
+      ease: 'Cubic.easeOut',
+      onComplete: () => label.destroy(),
+    });
+  }
 
   private burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {

@@ -18,12 +18,14 @@ export interface SaveData {
   unlocked: string[];
   /** Personal bests per level id. */
   best: Record<string, BestEntry>;
+  /** Best total run score ever reached. */
+  highScore: number;
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
 
 function defaultSave(): SaveData {
-  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {} };
+  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {}, highScore: 0 };
 }
 
 function detectStorage(): StorageLike | null {
@@ -69,6 +71,8 @@ export class SaveManager {
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      highScore:
+        typeof raw.highScore === 'number' && Number.isFinite(raw.highScore) ? raw.highScore : 0,
     };
   }
 
@@ -86,6 +90,7 @@ export class SaveManager {
       version: this.data.version,
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
+      highScore: this.data.highScore,
     };
   }
 
@@ -109,6 +114,18 @@ export class SaveManager {
       }
     }
     if (changed) this.persist();
+  }
+
+  get highScore(): number {
+    return this.data.highScore;
+  }
+
+  /** Store a run score if it beats the high score. Returns true on a new record. */
+  recordHighScore(score: number): boolean {
+    if (score <= this.data.highScore) return false;
+    this.data.highScore = score;
+    this.persist();
+    return true;
   }
 
   bestFor(levelId: string): BestEntry | undefined {

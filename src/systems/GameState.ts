@@ -1,4 +1,5 @@
 import { bus } from '@/core/EventBus';
+import { SCORE } from '@/systems/scoring';
 
 /**
  * Run state that must survive a scene restart: lives, coins, score.
@@ -40,12 +41,16 @@ class GameState {
       this.levelStart = { coins: this.coins, score: this.score };
     }
     this.levelCoins = 0;
+    this.levelHits = 0;
   }
+
+  /** Times the player lost a life in the current attempt (for the no-damage bonus). */
+  levelHits = 0;
 
   addCoin(): void {
     this.coins += 1;
     this.levelCoins += 1;
-    this.addScore(10);
+    this.addScore(SCORE.coin);
     bus.emit('coins:changed', { coins: this.coins });
   }
 
@@ -56,6 +61,7 @@ class GameState {
 
   /** Returns true when the player still has lives left. */
   loseLife(): boolean {
+    this.levelHits += 1;
     this.lives = Math.max(0, this.lives - 1);
     bus.emit('lives:changed', { lives: this.lives });
     return this.lives > 0;

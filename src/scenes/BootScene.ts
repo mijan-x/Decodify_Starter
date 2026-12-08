@@ -7,6 +7,7 @@ import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
+import { sfx } from '@/systems/Sfx';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -130,7 +131,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        'A / D or ← →   move      SPACE   jump      ESC   pause      M   sound      H   how to play',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
@@ -147,6 +148,22 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    this.add
+      .text(centerX, 474, `HIGH SCORE  ${save.highScore}`, {
+        fontFamily: GAME.MONO,
+        fontSize: '16px',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5)
+      .setShadow(0, 2, '#00000066', 4);
+
+    this.input.keyboard?.on('keydown-H', () =>
+      this.scene.start(SCENES.HELP, { back: SCENES.TITLE }),
+    );
+    this.input.keyboard?.on('keydown-M', () => {
+      const muted = sfx.toggleMute();
+      this.footer.setText(muted ? 'Sound off  (M)' : 'Sound on  (M)').setColor('#c9d6e8');
+    });
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());
     this.input.once('pointerdown', () => this.play());
