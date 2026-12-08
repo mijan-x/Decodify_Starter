@@ -22,8 +22,10 @@ export class Coin extends Phaser.Physics.Arcade.Image {
     this.setDepth(DEPTH.items);
     this.body.setAllowGravity(false);
     this.body.setImmovable(true);
-    this.body.setSize(18, 18);
-    this.body.setOffset(3, 3);
+    // A pickup box bigger than the art (26px vs 18px) so coins on a jump
+    // arc are collected even by a late, last-second jump.
+    this.body.setSize(26, 26);
+    this.body.setOffset(-1, -1);
 
     scene.groups.coins.add(this);
 
