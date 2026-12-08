@@ -51,6 +51,12 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
+    // Speedrun timer under the level name (the speed bonus is based on it).
+    this.timerText = this.add
+      .text(GAME.WIDTH / 2, 38, '', { fontFamily: GAME.MONO, fontSize: '11px', color: '#9fb3c8' })
+      .setOrigin(0.5, 0)
+      .setDepth(DEPTH.hud);
+
     this.add
       .text(GAME.WIDTH / 2, 16, level?.name ?? '', {
         fontFamily: GAME.FONT,
@@ -171,9 +177,16 @@ export class HudScene extends Phaser.Scene {
   private powerText!: Phaser.GameObjects.Text;
 
   /** Shield / 2x status, polled from the game scene every frame. */
+  private timerText!: Phaser.GameObjects.Text;
+
   override update(): void {
     const game = this.scene.get(SCENES.GAME) as GameScene;
     if (!game?.player) return;
+    if (!game.levelFinished) {
+      const t = Math.max(0, game.levelSeconds);
+      const label = `TIME ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+      if (this.timerText.text !== label) this.timerText.setText(label);
+    }
     const parts: string[] = [];
     if (game.shielded) parts.push('◆ SHIELD');
     const cache = game.cacheSecondsLeft;

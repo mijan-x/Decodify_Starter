@@ -73,6 +73,16 @@ export class GameScene extends Phaser.Scene {
   private dying = false;
   /** Scene time when the level started (for the speed bonus). */
   private startedAt = 0;
+
+  /** Seconds since the level started (shown by the HUD run timer). */
+  get levelSeconds(): number {
+    return (this.time.now - this.startedAt) / 1000;
+  }
+
+  /** True once the flag is reached (the HUD timer freezes). */
+  get levelFinished(): boolean {
+    return this.finished;
+  }
   /** Stomps chained without touching the ground. */
   private stompChain = 0;
   private coinsInLevel = 0;

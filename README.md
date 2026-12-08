@@ -28,7 +28,7 @@ On Windows PowerShell use `npm.cmd install`, `npm.cmd run dev`, `npm.cmd run che
 | Jump (hold for higher)                             | `Space`, `W`, `Z` or `↑`                                            |
 | **Bit-Flip** (new)                                 | **`X`**, also `K` or `Shift`                                        |
 | Drop through a wooden plank (new)                  | `S` or `↓`                                                          |
-| Pause (shows the level goal)                       | `Esc` or `P`                                                        |
+| Pause (shows the level goal; `Q` there quits)      | `Esc` or `P`                                                        |
 | Restart level                                      | `R`                                                                 |
 | **How to Play & scoring screen** (new)             | **`H`** on the title screen or Level Select, or from the pause menu |
 | **Sound on / off** (new)                           | **`M`**                                                             |
@@ -78,7 +78,7 @@ Levels get harder in order: 1-3 places the letters in the order you meet them, 1
 | Stomp                         | +100 (×2, ×3… when chained without landing) |
 | Password letter / full decode | +50 / +250                                  |
 | Reach the flag                | +200                                        |
-| Speed bonus                   | +300, minus 5 per second                    |
+| Speed bonus (HUD `TIME` timer) | +300, minus 5 per second                   |
 | No damage taken               | +150                                        |
 | Every coin in the level       | +100                                        |
 | 2× Cache                      | doubles points for 10 s                     |
@@ -106,6 +106,8 @@ VITE_AI_API_KEY=your-key
 VITE_AI_MODEL=your-model-id
 FREELLMAPI_URL=https://api.cerebras.ai
 ```
+
+**Judges, to try the AI:** any OpenAI-compatible `/v1` endpoint works. With a free Cerebras key use `VITE_AI_MODEL=qwen-3.8-27b`; with FreeLLMAPI keep the starter defaults (`FREELLMAPI_URL=http://localhost:3001`, `VITE_AI_MODEL=auto`). Then open level 3, 4 or 5: the badge turns `● online`, the Oracle's lines change, and dying twice shows an `ORACLE (AI):` tip. Delete `.env.local` (or stop the endpoint) and restart to see the offline fallback.
 
 ## Bugs fixed in the starter
 
