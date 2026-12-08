@@ -127,7 +127,14 @@ export class GameScene extends Phaser.Scene {
     // Live-tunable gravity.
     this.physics.world.gravity.y = TUNING.gravity;
 
-    if (this.finished || this.dying) return;
+    if (this.finished) {
+      this.updateCelebration(time);
+      return;
+    }
+    if (this.dying) return;
+
+    // The world freezes while the tuning panel is open.
+    if (this.tuning?.isOpen) return;
 
     this.player.update(time, delta);
     this.carryRiders();
@@ -189,10 +196,24 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-R', () => {
       if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
     });
-    this.input.keyboard?.on('keydown-BACKTICK', () => {
-      if (!this.tuning) this.tuning = new TuningPanel(this);
-      this.tuning.toggle();
-    });
+    this.input.keyboard?.on('keydown-BACKTICK', () => this.toggleTuning());
+  }
+
+  /** Open or close the tuning panel. The game freezes while it is open. */
+  private toggleTuning(): void {
+    if (this.finished || this.dying) return;
+    if (!this.tuning) this.tuning = new TuningPanel(this, () => this.toggleTuning());
+    const open = this.tuning.toggle();
+    if (open) {
+      this.physics.pause();
+      this.tweens.pauseAll();
+      this.anims.pauseAll();
+    } else {
+      this.physics.resume();
+      this.tweens.resumeAll();
+      this.anims.resumeAll();
+      input.clearTransient();
+    }
   }
 
   /* ------------------------------------------------------- interaction */
@@ -204,10 +225,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleEnemy(enemy: Enemy): void {
-    if (!enemy.alive) return;
+    if (!enemy.alive || this.finished || this.dying) return;
 
     const player = this.player;
-    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
+    // A stomp needs the player to have been ABOVE the enemy on the previous
+    // physics step and to be moving down now. The old check (bottom within
+    // 18px of the enemy top) also fired when knockback dropped the player onto
+    // an enemy's side, killing it and awarding points for getting hit.
+    // The hero's centre must also be over the enemy, so clipping a corner
+    // while knocked back does not count.
+    const prevBottom = player.body.prev.y + player.body.height;
+    const overEnemy =
+      Math.abs(player.body.center.x - enemy.body.center.x) < enemy.body.halfWidth + 6;
+    const stomping = player.body.velocity.y > 0 && prevBottom <= enemy.body.top + 4 && overEnemy;
 
     if (stomping) {
       enemy.kill();
@@ -257,8 +287,10 @@ export class GameScene extends Phaser.Scene {
     if (this.finished || this.dying) return;
     this.finished = true;
 
-    this.player.body.setVelocity(0, 0);
-    this.player.body.enable = false;
+    // Keep the body enabled so a player who touched the flag mid-air falls
+    // and lands instead of freezing in the sky. Input stops here.
+    this.player.body.setVelocityX(0);
+    this.player.body.setAccelerationX(0);
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
@@ -275,10 +307,8 @@ export class GameScene extends Phaser.Scene {
       lives: gameState.lives,
     });
 
-    this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
-    this.cameras.main.flash(180, 255, 255, 255);
-
-    this.time.delayedCall(550, () => this.finishRun('complete'));
+    this.celebrate(!next);
+    this.time.delayedCall(next ? 1700 : 3200, () => this.finishRun('complete'));
   }
 
   private finishRun(outcome: RunResult['outcome']): void {
@@ -304,6 +334,10 @@ export class GameScene extends Phaser.Scene {
 
   private pauseGame(): void {
     if (this.finished || this.dying || !this.scene.isActive()) return;
+    if (this.tuning?.isOpen) {
+      this.toggleTuning(); // Esc closes the tuning panel first
+      return;
+    }
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
@@ -344,6 +378,65 @@ export class GameScene extends Phaser.Scene {
 
     for (const platform of this.platformPrev.keys()) {
       if (!seen.has(platform)) this.platformPrev.delete(platform);
+    }
+  }
+
+  /* -------------------------------------------------------- celebration */
+
+  private nextHopAt = 0;
+
+  /** Flash, confetti and a banner. The final level gets a bigger show. */
+  private celebrate(finalLevel: boolean): void {
+    const cam = this.cameras.main;
+    cam.flash(180, 255, 255, 255);
+    cam.zoomTo(1.12, 500, 'Sine.easeOut');
+    this.nextHopAt = this.time.now + 250;
+
+    const colors = [0x7ef2d0, 0xffd166, 0xff8ba5, 0x9a6cff, 0x6cc6ff];
+    const waves = finalLevel ? 8 : 3;
+    for (let i = 0; i < waves; i++) {
+      this.time.delayedCall(i * 260, () => {
+        const x = this.player.x + Phaser.Math.Between(-140, 140);
+        const y = this.player.y - Phaser.Math.Between(40, 160);
+        this.burst(x, y, colors[i % colors.length], finalLevel ? 22 : 14);
+      });
+    }
+
+    const banner = this.add
+      .text(GAME.WIDTH / 2, GAME.HEIGHT / 2 - 70, finalLevel ? 'YOU DECODED IT!' : 'LEVEL CLEAR!', {
+        fontFamily: GAME.FONT,
+        fontSize: finalLevel ? '58px' : '46px',
+        fontStyle: 'bold',
+        color: finalLevel ? '#ffd166' : '#b7f0c8',
+        stroke: '#0b1220',
+        strokeThickness: 9,
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.overlay)
+      .setScale(0.2)
+      .setAlpha(0);
+    this.tweens.add({
+      targets: banner,
+      scale: 1,
+      alpha: 1,
+      duration: 380,
+      ease: 'Back.easeOut',
+    });
+  }
+
+  /** Runs while finished: the hero lands, then hops for joy. */
+  private updateCelebration(time: number): void {
+    const body = this.player.body;
+    if (!body.enable) return;
+    if (body.blocked.down) {
+      this.player.play('player-idle', true);
+      if (time >= this.nextHopAt) {
+        body.setVelocityY(-360);
+        this.nextHopAt = time + 520;
+      }
+    } else {
+      this.player.play(body.velocity.y < 0 ? 'player-jump' : 'player-fall', true);
     }
   }
 

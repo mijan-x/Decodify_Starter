@@ -76,14 +76,14 @@ export class HudScene extends Phaser.Scene {
       .on('pointerdown', () => this.pauseGame());
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {
+      .text(GAME.WIDTH / 2, 78, '', {
         fontFamily: GAME.FONT,
-        fontSize: '16px',
+        fontSize: '14px',
         color: '#ffffff',
         backgroundColor: '#0b1220cc',
-        padding: { x: 14, y: 8 },
+        padding: { x: 12, y: 6 },
         align: 'center',
-        wordWrap: { width: 620 },
+        wordWrap: { width: 560 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)
@@ -135,7 +135,8 @@ export class HudScene extends Phaser.Scene {
       alpha: 1,
       duration: 180,
       onComplete: () => {
-        this.toastTimer = this.time.delayedCall(4200, () => {
+        // Short and out of the way: hints sit under the HUD bar, not over the play area.
+        this.toastTimer = this.time.delayedCall(Math.min(4000, 1600 + text.length * 25), () => {
           this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
         });
       },
