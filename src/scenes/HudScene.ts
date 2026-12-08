@@ -5,6 +5,7 @@ import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
+import { aiConfigured, aiOnline } from '@/ai/oracle';
 import { TouchControls } from '@/ui/TouchControls';
 import type { GameScene } from '@/scenes/GameScene';
 
@@ -93,6 +94,7 @@ export class HudScene extends Phaser.Scene {
     this.refreshStats();
     this.createPhaseChip();
     this.createDecodePanel();
+    this.createAiBadge();
 
     this.powerText = this.add
       .text(GAME.WIDTH - 16, 64, '', {
@@ -114,6 +116,7 @@ export class HudScene extends Phaser.Scene {
       bus.on('lives:changed', () => this.refreshStats()),
       bus.on('toast', ({ text }) => this.showToast(text)),
       bus.on('bits:flipped', ({ phase }) => this.setPhaseChip(phase)),
+      bus.on('ai:status', ({ online }) => this.setAiBadge(online)),
       bus.on('password:changed', ({ display, decoded }) => this.setDecode(display, decoded)),
     );
 
@@ -135,6 +138,35 @@ export class HudScene extends Phaser.Scene {
   }
 
   private phaseChip?: Phaser.GameObjects.Text;
+  private aiBadge?: Phaser.GameObjects.Text;
+
+  /** Bottom-left "AI" status so players (and judges) can see which mode is live. */
+  private createAiBadge(): void {
+    this.aiBadge = this.add
+      .text(12, GAME.HEIGHT - 10, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#9fb4cc',
+        backgroundColor: '#0b1220aa',
+        padding: { x: 6, y: 3 },
+      })
+      .setOrigin(0, 1)
+      .setDepth(DEPTH.hud);
+    const status = aiOnline();
+    if (status === null) {
+      this.aiBadge.setText(
+        aiConfigured() ? 'ORACLE AI  ◌ connecting…' : 'ORACLE  ○ offline: built-in lines',
+      );
+    } else {
+      this.setAiBadge(status);
+    }
+  }
+
+  private setAiBadge(online: boolean): void {
+    this.aiBadge
+      ?.setText(online ? 'ORACLE AI  ● online' : 'ORACLE  ○ offline: built-in lines')
+      .setColor(online ? '#7ef2d0' : '#9fb4cc');
+  }
   private decodeText?: Phaser.GameObjects.Text;
   private powerText!: Phaser.GameObjects.Text;
 

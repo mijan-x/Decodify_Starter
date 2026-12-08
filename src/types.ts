@@ -99,6 +99,7 @@ export interface GameEvents {
   toast: { text: string };
   'bits:flipped': { phase: BitPhase };
   'password:changed': { display: string; decoded: boolean };
+  'ai:status': { online: boolean };
   'tuning:changed': { key: string; value: number };
 }
 

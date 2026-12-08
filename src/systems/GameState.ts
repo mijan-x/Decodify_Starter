@@ -20,6 +20,7 @@ class GameState {
   private levelStart = { coins: 0, score: 0 };
 
   startRun(levelId: string): void {
+    this.hintDue = false;
     this.lives = 3;
     this.coins = 0;
     this.score = 0;
@@ -42,6 +43,19 @@ class GameState {
     }
     this.levelCoins = 0;
     this.levelHits = 0;
+  }
+
+  /** Lives lost per level during this run, and how the last one was lost. */
+  deaths: Record<string, number> = {};
+  lastDeathCause: 'pit' | 'hazard' | 'enemy' = 'hazard';
+  /** Set when the Oracle should offer a hint (every 2nd death in a level). Deaths are
+   * counted across retries, so a struggling player keeps getting help. */
+  hintDue = false;
+
+  recordDeath(levelId: string, cause: 'pit' | 'hazard' | 'enemy'): void {
+    this.deaths[levelId] = (this.deaths[levelId] ?? 0) + 1;
+    this.lastDeathCause = cause;
+    if (this.deaths[levelId] % 2 === 0) this.hintDue = true;
   }
 
   /** Times the player lost a life in the current attempt (for the no-damage bonus). */

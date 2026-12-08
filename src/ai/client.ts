@@ -26,6 +26,7 @@ export interface AskOptions {
   /** Extra system instructions prepended to the prompt. */
   system?: string;
   temperature?: number;
+  maxTokens?: number;
 }
 
 interface ChatMessage {
@@ -61,7 +62,9 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
 
   const messages: ChatMessage[] = [];
   if (options.system) messages.push({ role: 'system', content: options.system });
-  messages.push({ role: 'user', content: prompt });
+  // Qwen3 models think out loud unless told not to; that only costs time here.
+  const noThink = /qwen/i.test(model) ? ' /no_think' : '';
+  messages.push({ role: 'user', content: prompt + noThink });
 
   try {
     const response = await fetch(`${baseUrl.replace(/\/+$/, '')}/chat/completions`, {
@@ -74,6 +77,7 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
         model,
         messages,
         temperature: options.temperature ?? 0.7,
+        max_tokens: options.maxTokens ?? 400,
       }),
       signal: controller.signal,
     });
@@ -81,8 +85,11 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
     if (!response.ok) return null;
 
     const data = (await response.json()) as ChatCompletion;
-    const text = data.choices?.[0]?.message?.content;
-    return typeof text === 'string' && text.trim() !== '' ? text.trim() : null;
+    const raw = data.choices?.[0]?.message?.content;
+    // Drop any reasoning block a thinking model still returns.
+    const text =
+      typeof raw === 'string' ? raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim() : '';
+    return text !== '' ? text : null;
   } catch {
     return null;
   } finally {

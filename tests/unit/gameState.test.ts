@@ -37,3 +37,16 @@ describe('gameState level snapshots', () => {
     expect(gameState.lives).toBe(3);
   });
 });
+
+describe('Oracle hint cadence', () => {
+  it('asks for a hint on every 2nd death in a level, counted across retries', () => {
+    gameState.deaths = {};
+    gameState.hintDue = false;
+    gameState.recordDeath('1-4', 'pit');
+    expect(gameState.hintDue).toBe(false);
+    gameState.startRun('1-4'); // a retry keeps the death count
+    gameState.recordDeath('1-4', 'enemy');
+    expect(gameState.hintDue).toBe(true);
+    expect(gameState.lastDeathCause).toBe('enemy');
+  });
+});

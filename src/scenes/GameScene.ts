@@ -28,6 +28,7 @@ import type { Letter } from '@/entities/pickups/Letter';
 import type { PowerUp } from '@/entities/pickups/PowerUp';
 import type { Trap } from '@/entities/traps/Trap';
 import { Password, shuffled } from '@/systems/Password';
+import { oracleHint, oracleIntro } from '@/ai/oracle';
 import type { LevelDef, RunResult } from '@/types';
 
 const FLIP_BUFFER_MS = 350;
@@ -167,6 +168,10 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.bindKeys();
+
+    // AI Oracle: never awaited, so the level is fully playable right now.
+    oracleIntro(this);
+    oracleHint(this);
 
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
@@ -451,6 +456,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = false;
     input.clearTransient();
     this.cameras.main.flash(160, 126, 242, 208);
+    oracleHint(this);
   }
 
   /** A tiny freeze that sells an impact. */
@@ -538,7 +544,9 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(90, 0.006);
     this.burst(player.x, player.y, 0xff6b6b, 5);
     if (this.consumeShield()) return;
+    gameState.recordDeath(this.levelDef.id, 'enemy');
     if (!gameState.loseLife()) this.gameOver();
+    else oracleHint(this);
   }
 
   private handleSpring(spring: Spring): void {
@@ -573,6 +581,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.dying = true;
     this.hitstop(80);
+    gameState.recordDeath(this.levelDef.id, cause);
 
     this.player.kill();
     sfx.play('die');
