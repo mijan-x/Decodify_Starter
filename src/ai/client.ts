@@ -15,6 +15,8 @@
 const DEFAULT_BASE_URL = '/llm/v1';
 const DEFAULT_MODEL = 'auto';
 const REQUEST_TIMEOUT_MS = 25_000;
+/** Extra output tokens reserved for a reasoning model's hidden thinking. */
+const REASONING_BUDGET = 2000;
 
 export interface AiConfig {
   baseUrl: string;
@@ -77,7 +79,9 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
         model,
         messages,
         temperature: options.temperature ?? 0.7,
-        max_tokens: options.maxTokens ?? 400,
+        // Reasoning models (Qwen 3.x on Cerebras) spend tokens "thinking" first;
+        // with a tight limit the answer comes back empty. Leave headroom for it.
+        max_tokens: (options.maxTokens ?? 400) + REASONING_BUDGET,
       }),
       signal: controller.signal,
     });
