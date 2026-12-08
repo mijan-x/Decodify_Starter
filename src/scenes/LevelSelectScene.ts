@@ -51,6 +51,9 @@ export class LevelSelectScene extends Phaser.Scene {
         fontFamily: GAME.FONT,
         fontSize: '16px',
         color: '#e6f0ff',
+        // Dark outline so it stays readable over the white clouds.
+        stroke: '#1b2430',
+        strokeThickness: 4,
       })
       .setOrigin(0.5);
 
@@ -141,7 +144,7 @@ export class LevelSelectScene extends Phaser.Scene {
 
     const best = save.bestFor(level.id);
     const stats = this.add
-      .text(0, 34, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
+      .text(0, 34, best ? `best ${best.score} pts · ${best.coins}c` : 'not played yet', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#b9c9dd',
