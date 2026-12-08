@@ -4,6 +4,8 @@
 
 You are a debug bot repairing a game world that has been corrupted. Flip reality between **Blue** and **Red**, decode passwords to break through firewalls, and climb out of a stack overflow. An AI **Oracle** watches how you play and helps when you get stuck, and the game still runs fully when the AI is offline.
 
+**▶ Play online:** https://mijan-x.github.io/Decodify_Starter/ (the hosted build has no API key, so the Oracle runs on its built-in offline lines)
+
 ## Run it
 
 Requires **Node 22.12+**.
