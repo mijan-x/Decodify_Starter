@@ -7,6 +7,7 @@ import { Walker } from '@/entities/enemies/Walker';
 import { ByteBat } from '@/entities/enemies/ByteBat';
 import { GlitchBug } from '@/entities/enemies/GlitchBug';
 import { LagSnail } from '@/entities/enemies/LagSnail';
+import { Checkpoint } from '@/entities/Checkpoint';
 import { FirewallExit } from '@/entities/FirewallExit';
 import { Letter } from '@/entities/pickups/Letter';
 import { PowerUp } from '@/entities/pickups/PowerUp';
@@ -86,6 +87,7 @@ registerEntity(
       offsetMs: spec.offsetMs === undefined ? undefined : Number(spec.offsetMs),
     }),
 );
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 registerEntity('power.shield', (scene, spec) => new PowerUp(scene, spec.x, spec.y, 'shield'));
 registerEntity('power.cache', (scene, spec) => new PowerUp(scene, spec.x, spec.y, 'cache'));
 registerEntity('letter', (scene, spec) => {

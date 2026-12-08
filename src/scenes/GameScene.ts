@@ -22,12 +22,15 @@ import { SCORE, clearBonuses, stompPoints } from '@/systems/scoring';
 import { sfx } from '@/systems/Sfx';
 import { TuningPanel } from '@/ui/TuningPanel';
 import { DTEX } from '@/core/decodeTextures';
+import type { Checkpoint } from '@/entities/Checkpoint';
 import type { FirewallExit } from '@/entities/FirewallExit';
 import type { Letter } from '@/entities/pickups/Letter';
 import type { PowerUp } from '@/entities/pickups/PowerUp';
 import type { Trap } from '@/entities/traps/Trap';
 import { Password, shuffled } from '@/systems/Password';
 import type { LevelDef, RunResult } from '@/types';
+
+const FLIP_BUFFER_MS = 350;
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
@@ -44,6 +47,8 @@ export interface WorldGroups {
   letters: Phaser.Physics.Arcade.Group;
   /** Exit firewalls that open when the password is decoded. */
   gates: Phaser.Physics.Arcade.StaticGroup;
+  /** Checkpoint posts. */
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -112,7 +117,9 @@ export class GameScene extends Phaser.Scene {
       pickups: this.physics.add.group({ allowGravity: false }),
       letters: this.physics.add.group({ allowGravity: false }),
       gates: this.physics.add.staticGroup(),
+      checkpoints: this.physics.add.staticGroup(),
     };
+    this.checkpoint = null;
 
     // The password must exist before the level spawns its letters.
     this.password = def.password ? new Password(def.password.toUpperCase()) : null;
@@ -183,7 +190,8 @@ export class GameScene extends Phaser.Scene {
     // The world freezes while the tuning panel is open.
     if (this.tuning?.isOpen) return;
 
-    if (input.consumeFlip()) this.tryFlip();
+    if (input.consumeFlip()) this.flipWantedUntil = time + FLIP_BUFFER_MS;
+    if (this.flipWantedUntil > 0) this.tryFlip(time);
     const risingBefore = this.player.body.velocity.y < -60;
     this.player.update(time, delta);
     this.carryRiders();
@@ -231,6 +239,16 @@ export class GameScene extends Phaser.Scene {
     });
     this.physics.add.overlap(this.player, this.groups.pickups, (_p, item) => {
       this.handlePowerUp(item as PowerUp);
+    });
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, post) => {
+      const cp = post as Checkpoint;
+      if (!cp.reach()) return;
+      this.checkpoint = { x: cp.x, y: cp.y };
+      sfx.play('oracle');
+      this.popup(cp.x, cp.y - 34, 'CHECKPOINT', '#7ef2d0');
+      bus.emit('toast', {
+        text: 'Checkpoint saved: you will respawn here (your letters are kept).',
+      });
     });
     this.physics.add.overlap(this.player, this.groups.letters, (_p, letter) => {
       this.handleLetter(letter as Letter);
@@ -290,21 +308,32 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** A flip pressed while a block would appear inside the hero waits this long. */
+  private flipWantedUntil = 0;
+
   /**
-   * Bit-Flip: swap which colour of block is solid. Refused (with a buzz) when
-   * a block of the new colour would appear inside the hero.
+   * Bit-Flip: swap which colour of block is solid. If a block of the new
+   * colour would appear inside the hero, the flip is buffered and applied the
+   * moment there is room (players naturally press X while brushing past the
+   * next step). Only if it never fits is it refused with a buzz.
    */
-  private tryFlip(): void {
-    if (!this.level.hasBits) return;
+  private tryFlip(time: number): void {
+    if (!this.level.hasBits) {
+      this.flipWantedUntil = 0;
+      return;
+    }
     const next = this.level.phase === 'blue' ? 'red' : 'blue';
     const b = this.player.body;
     if (this.level.bitOverlaps(next, b.left + 1, b.top + 1, b.right - 1, b.bottom - 1)) {
+      if (time < this.flipWantedUntil) return; // keep waiting
+      this.flipWantedUntil = 0;
       sfx.play('deny');
       this.player.setTint(0xffe066);
       this.time.delayedCall(120, () => this.player.clearTint());
       bus.emit('toast', { text: "Can't flip: a block would appear inside you" });
       return;
     }
+    this.flipWantedUntil = 0;
     this.level.setPhase(next);
     sfx.play('flip');
     const flash = next === 'blue' ? [58, 134, 255] : [255, 77, 109];
@@ -410,6 +439,18 @@ export class GameScene extends Phaser.Scene {
         text: `OVERCLOCK! ${SCORE.overclockAt}+ points: enemies are bigger and faster (and worth more).`,
       });
     }
+  }
+
+  /** Where the hero respawns after a death, once a checkpoint is reached. */
+  private checkpoint: { x: number; y: number } | null = null;
+
+  private respawnAtCheckpoint(): void {
+    if (!this.checkpoint || this.finished) return;
+    this.player.revive(this.checkpoint.x, this.checkpoint.y - 8, this.time.now);
+    this.lastSafe = { x: this.checkpoint.x, y: this.checkpoint.y - 8 };
+    this.dying = false;
+    input.clearTransient();
+    this.cameras.main.flash(160, 126, 242, 208);
   }
 
   /** A tiny freeze that sells an impact. */
@@ -539,8 +580,9 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id });
-      else this.gameOver();
+      if (!alive) this.gameOver();
+      else if (this.checkpoint) this.respawnAtCheckpoint();
+      else this.scene.restart({ levelId: this.levelDef.id });
     });
   }
 

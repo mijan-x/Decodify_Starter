@@ -169,6 +169,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return true;
   }
 
+  /** Bring the hero back at a checkpoint after `kill()`, briefly invulnerable. */
+  revive(x: number, y: number, time: number): void {
+    this.scene.tweens.killTweensOf(this);
+    this.dead = false;
+    this.body.checkCollision.none = false;
+    this.body.reset(x, y);
+    this.setAlpha(1);
+    this.clearTint();
+    this.invulnUntil = time + TUNING.invulnMs;
+    this.play(PLAYER_ANIM.idle, true);
+  }
+
   /** Death animation. The scene decides when to restart. */
   kill(): void {
     if (this.dead) return;

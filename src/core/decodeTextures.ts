@@ -17,6 +17,8 @@ export const DTEX = {
   letter: 'password-letter',
   firewall: 'firewall-tile',
   aura: 'shield-aura',
+  checkpoint: 'checkpoint',
+  checkpointOn: 'checkpoint-on',
 } as const;
 
 type Ctx = CanvasRenderingContext2D;
@@ -206,6 +208,29 @@ export function createDecodeTextures(scene: Phaser.Scene): void {
     ctx.fillStyle = 'rgba(126, 242, 208, 0.18)';
     ctx.fillRect(3, 3, 24, 24);
   });
+
+  // Checkpoint: a small antenna post, grey until reached, then glowing teal.
+  for (const [key, on] of [
+    [DTEX.checkpoint, false],
+    [DTEX.checkpointOn, true],
+  ] as const) {
+    make(scene, key, 24, 48, (ctx) => {
+      ctx.fillStyle = '#3d4450';
+      ctx.fillRect(10, 12, 4, 36);
+      ctx.fillRect(4, 44, 16, 4);
+      ctx.fillStyle = on ? '#7ef2d0' : '#6b7686';
+      ctx.beginPath();
+      ctx.arc(12, 9, 7, 0, Math.PI * 2);
+      ctx.fill();
+      if (on) {
+        ctx.strokeStyle = 'rgba(126, 242, 208, 0.6)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(12, 9, 11, -0.8, 0.8);
+        ctx.stroke();
+      }
+    });
+  }
 
   // Exit firewall tile: red striped energy wall.
   make(scene, DTEX.firewall, 32, 32, (ctx) => {
