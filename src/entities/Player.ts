@@ -148,7 +148,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   springBounce(): void {
     this.body.setVelocityY(-TUNING.springVelocity);
-    this.jumpCutDone = false;
+    // Springs always launch at full power. Leaving the jump-cut armed (as the
+    // starter did) cut the launch to 45% unless Jump was held on landing.
+    this.jumpCutDone = true;
   }
 
   /**

@@ -27,6 +27,11 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Scenes are reused: without this, every visit (or U, which restarts the
+    // scene) appended a new set of cards after the destroyed old ones, so the
+    // arrows and 1-9 landed on invisible, stale cards.
+    this.cards = [];
+    this.selected = 0;
     const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
 
@@ -74,7 +79,9 @@ export class LevelSelectScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
-    this.select(0);
+    // Start on the furthest unlocked level: that is usually the one to play.
+    const furthest = this.cards.reduce((best, card, i) => (card.locked ? best : i), 0);
+    this.select(furthest);
 
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
     this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));

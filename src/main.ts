@@ -4,6 +4,7 @@ import '@/content';
 
 import { GAME } from '@/config/game';
 import { TUNING } from '@/config/physics';
+import { input } from '@/systems/InputManager';
 import { BootScene, PreloadScene, TitleScene } from '@/scenes/BootScene';
 import { GameScene } from '@/scenes/GameScene';
 import { HelpScene } from '@/scenes/HelpScene';
@@ -55,5 +56,8 @@ declare global {
 }
 
 window.__DECODIFY__ = game;
+
+// Must run after Phaser's keyboard listeners are installed (see InputManager).
+game.events.once(Phaser.Core.Events.READY, () => input.blockPageScroll());
 
 export default game;

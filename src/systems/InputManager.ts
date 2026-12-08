@@ -25,9 +25,28 @@ class InputManager {
     window.addEventListener('blur', this.onBlur);
   }
 
+  /**
+   * Stop arrows / Space from scrolling the page. Called once Phaser has booted
+   * so this listener runs AFTER Phaser's: Phaser ignores events that are
+   * already `defaultPrevented`, which used to make every Phaser key handler
+   * for these keys (Level Select arrows and A/D, Space on menus) dead.
+   */
+  blockPageScroll(): void {
+    if (typeof window === 'undefined' || this.scrollBlocked) return;
+    this.scrollBlocked = true;
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (CAPTURED.has(event.code)) event.preventDefault();
+      },
+      { passive: false },
+    );
+  }
+
+  private scrollBlocked = false;
+
   private onKeyDown = (event: KeyboardEvent): void => {
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
@@ -36,7 +55,6 @@ class InputManager {
 
   private onKeyUp = (event: KeyboardEvent): void => {
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
       this.held.delete(event.code);
     }
   };
